@@ -11,8 +11,10 @@
 #MODIFIED
 # removed include GetText
 # added stub translation method _(message_id)
+# tokenize with StringScanner instead of $'
 
 require 'racc/parser.rb'
+require 'strscan'
 module FastGettext
 module GetText
   class PoParser < Racc::Parser
@@ -59,43 +61,33 @@ module GetText
     @msgctxt = ""
 
     str.strip!
+    scanner = StringScanner.new(str)
     @q = []
-    until str.empty? do
-      case str
-      when /\A\s+/
-	str = $'
-      when /\Amsgctxt/
-	@q.push [:MSGCTXT, $&]
-	str = $'
-      when /\Amsgid_plural/
-	@q.push [:MSGID_PLURAL, $&]
-	str = $'
-      when /\Amsgid/
-	@q.push [:MSGID, $&]
-	str = $'
-      when /\Amsgstr/
-	@q.push [:MSGSTR, $&]
-	str = $'
-      when /\A\[(\d+)\]/
-	@q.push [:PLURAL_NUM, $1]
-	str = $'
-      when /\A\#~(.*)/
+    until scanner.eos? do
+      if scanner.skip(/\s+/)
+        # Ignore whitespace
+      elsif scanner.scan(/msgctxt/)
+        @q.push [:MSGCTXT, scanner.matched]
+      elsif scanner.scan(/msgid_plural/)
+        @q.push [:MSGID_PLURAL, scanner.matched]
+      elsif scanner.scan(/msgid/)
+        @q.push [:MSGID, scanner.matched]
+      elsif scanner.scan(/msgstr/)
+        @q.push [:MSGSTR, scanner.matched]
+      elsif scanner.scan(/\[(\d+)\]/)
+        @q.push [:PLURAL_NUM, scanner[1]]
+      elsif scanner.scan(/\#~(.*)/)
         if report_warning?
           $stderr.print _("Warning: obsolete msgid exists.\n")
-          $stderr.print "         #{$&}\n"
+          $stderr.print "         #{scanner.matched}\n"
         end
-	@q.push [:COMMENT, $&]
-	str = $'
-      when /\A\#(.*)/
-	@q.push [:COMMENT, $&]
-	str = $'
-      when /\A\"(.*)\"/
-	@q.push [:STRING, unescape_string($1)]
-	str = $'
+        @q.push [:COMMENT, scanner.matched]
+      elsif scanner.scan(/\#(.*)/)
+        @q.push [:COMMENT, scanner.matched]
+      elsif scanner.scan(/\"(.*)\"/)
+        @q.push [:STRING, unescape_string(scanner[1])]
       else
-	#c = str[0,1]
-	#@q.push [:STRING, c]
-	str = str[1..-1]
+        scanner.getch
       end
     end
     @q.push [false, '$end']
