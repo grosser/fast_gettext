@@ -1,3 +1,4 @@
+4.4.0 -- faster po parser
 4.3.0 -- stop using eval for pluralisation rule
 4.2.0 -- cache pluralisation rule
 4.1.0 -- drop EOL rubies + add racc dependency
